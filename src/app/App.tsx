@@ -1,11 +1,12 @@
 /**
  * Wateera (وتيرة) — Copyright (c) 2026 Eng. Youssef Reda. All rights reserved.
  */
-import React, { useEffect } from 'react';
-import { BarChart3, CalendarClock, Flag, Layers, Shield } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { BarChart3, CalendarClock, Download, Flag, Layers, Shield, X } from 'lucide-react';
 import { useApp } from './AppContext';
 import { useUiStore, type RouteId } from '@/store/useUiStore';
 import { BrandMark } from '@/components/BrandMark';
+import { SplashIntro } from '@/components/SplashIntro';
 import { FocusTimerSheet } from '@/components/FocusTimerSheet';
 import { OnboardingView } from '@/features/onboarding/OnboardingView';
 import { TodayView } from '@/features/today/TodayView';
@@ -14,12 +15,15 @@ import { InsightsView } from '@/features/insights/InsightsView';
 import { RoadmapsView } from '@/features/roadmaps/RoadmapsView';
 import { VaultView } from '@/features/vault/VaultView';
 import { registerBackButtonHandler } from '@/platform/systemUi';
+import { checkForUpdate, type UpdateCheckResult } from '@/platform/updater';
 import { DEVELOPER_INFO } from '@/platform';
 
 export const App: React.FC = () => {
-  const { ready, settings, reload } = useApp();
+  const { ready, settings, reload, updateSettings } = useApp();
   const { activeRoute, setActiveRoute, timer, closeTimer, toast, clearToast } = useUiStore();
   const isAr = settings.language === 'ar';
+  const [showSplash, setShowSplash] = useState(true);
+  const [updateBanner, setUpdateBanner] = useState<UpdateCheckResult | null>(null);
 
   useEffect(() => {
     if (!toast) return;
@@ -35,12 +39,33 @@ export const App: React.FC = () => {
     });
   }, [timer.isOpen, activeRoute, closeTimer, setActiveRoute]);
 
+  useEffect(() => {
+    if (!ready || !settings.autoCheckUpdates || !settings.onboardingCompleted) return;
+    let alive = true;
+    void checkForUpdate(false).then((res) => {
+      if (!alive) return;
+      if (
+        res.status === 'update-available' &&
+        res.latestVersion !== settings.dismissedUpdateVersion
+      ) {
+        setUpdateBanner(res);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [ready, settings.autoCheckUpdates, settings.onboardingCompleted, settings.dismissedUpdateVersion]);
+
   if (!ready) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-[var(--canvas)]">
         <BrandMark size={44} />
       </div>
     );
+  }
+
+  if (showSplash) {
+    return <SplashIntro isAr={isAr} onFinish={() => setShowSplash(false)} />;
   }
 
   if (!settings.onboardingCompleted) return <OnboardingView />;
@@ -74,7 +99,7 @@ export const App: React.FC = () => {
             <div className="truncate text-[11px] text-[var(--secondary)]">{isAr ? 'Wateera' : 'وَتيرة'}</div>
           </div>
         </div>
-        <nav className="flex-1 space-y-1 p-3" aria-label="Main navigation">
+        <nav className="flex-1 space-y-1 p-3" aria-label={isAr ? 'التنقل الرئيسي' : 'Main navigation'}>
           {navItems.map((item) => {
             const active = activeRoute === item.id;
             return (
@@ -97,12 +122,50 @@ export const App: React.FC = () => {
 
       {/* Scrollable main viewport (zero overlap with docked bottom nav!) */}
       <main className="min-w-0 flex-1 overflow-y-auto px-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-6 lg:px-10 lg:py-8">
-        <div className="mx-auto w-full min-w-0 max-w-5xl">{renderView()}</div>
+        <div className="mx-auto w-full min-w-0 max-w-5xl space-y-4">
+          {updateBanner?.status === 'update-available' && updateBanner.manifest && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--done)] bg-[var(--done-soft)] px-4 py-3 text-xs"
+            >
+              <div className="font-semibold text-[var(--done)]">
+                {isAr
+                  ? `يتوفر تحديث جديد: v${updateBanner.latestVersion}`
+                  : `Update available: v${updateBanner.latestVersion}`}
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href={updateBanner.manifest.apkUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--done)] px-3 font-medium text-[var(--on-done)]"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>{isAr ? 'تنزيل التحديث' : 'Download'}</span>
+                </a>
+                <button
+                  type="button"
+                  aria-label={isAr ? 'إغلاق إشعار التحديث' : 'Dismiss update notice'}
+                  onClick={() => {
+                    const ver = updateBanner.latestVersion;
+                    setUpdateBanner(null);
+                    if (ver) void updateSettings({ dismissedUpdateVersion: ver });
+                  }}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded text-[var(--secondary)] hover:bg-[var(--surface)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {renderView()}
+        </div>
       </main>
 
       {/* Docked Mobile bottom nav (never overlaps mid-page content!) */}
       <nav
-        aria-label="Mobile navigation"
+        aria-label={isAr ? 'التنقل السفلي' : 'Mobile navigation'}
         className="flex shrink-0 border-t border-[var(--border)] bg-[var(--surface)] pb-[env(safe-area-inset-bottom,0px)] lg:hidden"
       >
         {navItems.map((item) => {

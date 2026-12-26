@@ -16,6 +16,7 @@ import type {
   UserSettings,
 } from '@/core/types';
 import { hideSplashScreen, syncSystemTheme } from '@/platform/systemUi';
+import { syncScheduledNotifications } from '@/platform/notifications';
 
 export interface AppSnapshot {
   ready: boolean;
@@ -28,6 +29,7 @@ export interface AppSnapshot {
   roadmapTracks: RoadmapTrack[];
   milestones: Milestone[];
   focusSessions: FocusSession[];
+  scheduledReminderCount: number;
   reload: () => Promise<void>;
   updateSettings: (patch: Partial<UserSettings>) => Promise<void>;
 }
@@ -54,6 +56,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [roadmapTracks, setRoadmapTracks] = useState<RoadmapTrack[]>([]);
   const [milestones, setMilestones] = useState<Milestone[]>([]);
   const [focusSessions, setFocusSessions] = useState<FocusSession[]>([]);
+  const [scheduledReminderCount, setScheduledReminderCount] = useState(0);
 
   const applyDoc = useCallback((s: UserSettings) => {
     document.documentElement.lang = s.language;
@@ -108,6 +111,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => mq.removeEventListener('change', onChange);
   }, [settings.themeMode]);
 
+  useEffect(() => {
+    if (!ready) return;
+    const activeBp = blueprints.find((b) => b.isActive) ?? blueprints[0] ?? null;
+    const activeTasks = activeBp
+      ? blueprintTasks.filter((t) => t.blueprintId === activeBp.id && !t.isArchived)
+      : [];
+    let cancelled = false;
+    void syncScheduledNotifications(settings, activeTasks, adHocTasks).then((count) => {
+      if (!cancelled) setScheduledReminderCount(count);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, settings, blueprints, blueprintTasks, adHocTasks]);
+
   const updateSettings = useCallback(
     async (patch: Partial<UserSettings>) => {
       const next: UserSettings = {
@@ -137,6 +155,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         roadmapTracks,
         milestones,
         focusSessions,
+        scheduledReminderCount,
         reload,
         updateSettings,
       }}

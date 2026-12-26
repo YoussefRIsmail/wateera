@@ -122,7 +122,7 @@ export const RoadmapsView: React.FC = () => {
                     <select className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--elevated)] px-2 py-1 text-xs" value={track.stage} onChange={(e) => void changeStage(track, e.target.value as TrackStage)}>
                       {STAGES.map((st) => <option key={st} value={st}>{stageLabel(st)}</option>)}
                     </select>
-                    <button type="button" onClick={() => void deleteTrack(track.id)} aria-label="Delete" className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--danger)]">
+                    <button type="button" onClick={() => void deleteTrack(track.id)} aria-label={isAr ? 'حذف المسار' : 'Delete track'} className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--danger)]">
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
@@ -140,11 +140,23 @@ export const RoadmapsView: React.FC = () => {
                         </span>
                         <span className={m.isDone ? 'line-through text-[var(--secondary)]' : 'text-[var(--text)]'}><bdi>{m.title}</bdi></span>
                       </button>
+                      <button
+                        type="button"
+                        aria-label={isAr ? 'حذف المعلم' : 'Delete milestone'}
+                        onClick={async () => {
+                          const now = new Date().toISOString();
+                          await db.milestones.update(m.id, { deletedAt: now, updatedAt: now });
+                          await reload();
+                        }}
+                        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-[var(--secondary)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   ))}
-                  <div className="flex gap-2">
-                    <input type="text" className="w-input min-h-[38px] py-1 text-xs" placeholder={isAr ? 'إضافة معلم...' : 'Add milestone...'} value={drafts[track.id] ?? ''} onChange={(e) => setDrafts((p) => ({ ...p, [track.id]: e.target.value }))} />
-                    <button type="button" onClick={() => void addMilestone(track.id)} className="min-h-[38px] rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--elevated)] px-3 text-xs">{isAr ? 'إضافة' : 'Add'}</button>
+                  <div className="flex items-center gap-2">
+                    <input type="text" className="w-input h-10 flex-1 py-1 text-xs" placeholder={isAr ? 'إضافة معلم...' : 'Add milestone...'} value={drafts[track.id] ?? ''} onChange={(e) => setDrafts((p) => ({ ...p, [track.id]: e.target.value }))} />
+                    <button type="button" onClick={() => void addMilestone(track.id)} className="inline-flex h-10 shrink-0 items-center rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--elevated)] px-3.5 text-xs font-medium">{isAr ? 'إضافة' : 'Add'}</button>
                   </div>
                 </div>
                 {linked.length > 0 && (

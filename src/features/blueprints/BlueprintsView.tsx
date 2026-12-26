@@ -41,6 +41,7 @@ export const BlueprintsView: React.FC = () => {
   const [duration, setDuration] = useState(30);
   const [priority, setPriority] = useState<'core' | 'flexible'>('core');
   const [linkedTrackId, setLinkedTrackId] = useState('');
+  const [reminderOffset, setReminderOffset] = useState<string>('none');
 
   const conflicts = useMemo(
     () => detectTimeConflicts({ id: editing?.id, startTime: startTime || undefined, durationMinutes: duration, daysOfWeek: days }, currentTasks),
@@ -110,6 +111,7 @@ export const BlueprintsView: React.FC = () => {
     setDuration(30);
     setPriority('core');
     setLinkedTrackId('');
+    setReminderOffset('none');
     setTaskModal(true);
   };
 
@@ -122,6 +124,11 @@ export const BlueprintsView: React.FC = () => {
     setDuration(task.durationMinutes ?? 30);
     setPriority(task.priority);
     setLinkedTrackId(task.linkedTrackId ?? '');
+    setReminderOffset(
+      task.reminderOffsetMinutes === null || task.reminderOffsetMinutes === undefined
+        ? 'none'
+        : String(task.reminderOffsetMinutes)
+    );
     setTaskModal(true);
   };
 
@@ -129,6 +136,7 @@ export const BlueprintsView: React.FC = () => {
     e.preventDefault();
     if (!activeBp || !title.trim() || days.length === 0) return;
     const now = new Date().toISOString();
+    const parsedReminder = reminderOffset === 'none' ? null : Number(reminderOffset);
     await db.blueprintTasks.put({
       id: editing?.id ?? createId('bt'),
       blueprintId: activeBp.id,
@@ -137,7 +145,7 @@ export const BlueprintsView: React.FC = () => {
       window: win,
       startTime: startTime || undefined,
       durationMinutes: duration || undefined,
-      reminderOffsetMinutes: editing?.reminderOffsetMinutes ?? null,
+      reminderOffsetMinutes: Number.isNaN(parsedReminder) ? null : parsedReminder,
       priority,
       linkedTrackId: linkedTrackId || undefined,
       orderIndex: editing?.orderIndex ?? currentTasks.length,
@@ -196,15 +204,24 @@ export const BlueprintsView: React.FC = () => {
                 </button>
               ) : (
                 <span className="text-xs text-[var(--secondary)]">
-                  <BdiMono>{currentTasks.length}</BdiMono> {isAr ? 'كتلة' : 'blocks'}
+                  <BdiMono>{currentTasks.length}</BdiMono>{' '}
+                  {isAr
+                    ? currentTasks.length === 1
+                      ? 'كتلة'
+                      : currentTasks.length === 2
+                        ? 'كتلتان'
+                        : currentTasks.length <= 10
+                          ? 'كتل'
+                          : 'كتلة'
+                    : 'blocks'}
                 </span>
               )}
               <div className="flex items-center gap-1">
-                <button type="button" onClick={() => void cloneBp(bp)} aria-label="Clone" className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)] text-[var(--secondary)] hover:bg-[var(--elevated)]">
+                <button type="button" onClick={() => void cloneBp(bp)} aria-label={isAr ? 'نسخ النمط' : 'Clone'} className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)] text-[var(--secondary)] hover:bg-[var(--elevated)]">
                   <Copy className="h-4 w-4" />
                 </button>
                 {!bp.isActive && (
-                  <button type="button" onClick={() => void deleteBp(bp)} aria-label="Delete" className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)] text-[var(--danger)] hover:bg-[var(--danger-soft)]">
+                  <button type="button" onClick={() => void deleteBp(bp)} aria-label={isAr ? 'حذف النمط' : 'Delete'} className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)] text-[var(--danger)] hover:bg-[var(--danger-soft)]">
                     <Trash2 className="h-4 w-4" />
                   </button>
                 )}
@@ -251,7 +268,7 @@ export const BlueprintsView: React.FC = () => {
                           {item.durationMinutes ? <> · <BdiMono>{item.durationMinutes}m</BdiMono></> : null}
                         </div>
                       </div>
-                      <button type="button" onClick={() => openEdit(item)} aria-label="Edit" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--secondary)] hover:bg-[var(--elevated)]">
+                      <button type="button" onClick={() => openEdit(item)} aria-label={isAr ? 'تعديل الكتلة' : 'Edit'} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--secondary)] hover:bg-[var(--elevated)]">
                         <Edit3 className="h-4 w-4" />
                       </button>
                     </div>
@@ -271,7 +288,7 @@ export const BlueprintsView: React.FC = () => {
             <section key={d} className="w-card flex min-h-[240px] flex-col overflow-hidden">
               <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--elevated)] px-3 py-2">
                 <span className="text-xs font-semibold text-[var(--text)]">{isAr ? DAY_AR[d] : DAY_EN[d]}</span>
-                <button type="button" onClick={() => openNew(d)} aria-label="Add" className="inline-flex h-6 w-6 items-center justify-center rounded text-[var(--secondary)] hover:bg-[var(--surface)]">
+                <button type="button" onClick={() => openNew(d)} aria-label={isAr ? 'إضافة كتلة' : 'Add'} className="inline-flex h-6 w-6 items-center justify-center rounded text-[var(--secondary)] hover:bg-[var(--surface)]">
                   <Plus className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -330,11 +347,19 @@ export const BlueprintsView: React.FC = () => {
               <option value="core">{isAr ? 'أساسي' : 'Core'}</option>
               <option value="flexible">{isAr ? 'مرن' : 'Flexible'}</option>
             </select>
-            <select className="w-input text-xs" value={linkedTrackId} onChange={(e) => setLinkedTrackId(e.target.value)}>
-              <option value="">{isAr ? 'بدون مسار' : 'No track'}</option>
-              {roadmapTracks.map((tr) => <option key={tr.id} value={tr.id}>{tr.title}</option>)}
+            <select className="w-input text-xs" value={reminderOffset} onChange={(e) => setReminderOffset(e.target.value)}>
+              <option value="none">{isAr ? 'بدون تذكير' : 'No reminder'}</option>
+              <option value="0">{isAr ? 'عند الموعد' : 'At start time'}</option>
+              <option value="5">{isAr ? 'قبل 5 دقائق' : '5 min before'}</option>
+              <option value="10">{isAr ? 'قبل 10 دقائق' : '10 min before'}</option>
+              <option value="15">{isAr ? 'قبل 15 دقيقة' : '15 min before'}</option>
+              <option value="30">{isAr ? 'قبل 30 دقيقة' : '30 min before'}</option>
             </select>
           </div>
+          <select className="w-input text-xs" value={linkedTrackId} onChange={(e) => setLinkedTrackId(e.target.value)}>
+            <option value="">{isAr ? 'بدون مسار' : 'No track'}</option>
+            {roadmapTracks.map((tr) => <option key={tr.id} value={tr.id}>{tr.title}</option>)}
+          </select>
           <div className="flex items-center justify-between gap-2">
             {editing ? (
               <button type="button" onClick={() => void deleteTask(editing.id)} className="min-h-[44px] rounded-[var(--radius-md)] border border-[var(--danger)] px-4 text-xs text-[var(--danger)]">

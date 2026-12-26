@@ -51,6 +51,15 @@ describe('streaks & peak window', () => {
     ];
     expect(computeStreaks('2026-12-26', tasks, logs, [], 1).consistency30Pct).toBe(50);
   });
+
+  it('returns 0 currentStreak on an empty profile with no completed tasks', () => {
+    const tasks: BlueprintTask[] = [
+      { id: 't1', blueprintId: 'bp', title: 'A', daysOfWeek: [0, 1, 2, 3, 4, 5, 6], window: 'morning', priority: 'core', orderIndex: 0, isArchived: false, ...meta },
+    ];
+    const res = computeStreaks('2026-12-26', tasks, [], [], 1);
+    expect(res.currentStreak).toBe(0);
+    expect(res.consistency30Pct).toBe(0);
+  });
 });
 
 describe('semver & hijri', () => {

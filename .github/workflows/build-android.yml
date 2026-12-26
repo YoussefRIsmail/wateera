@@ -55,10 +55,16 @@ jobs:
           npx cap sync android
 
       - name: Harden Android Manifest & Gradle
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
         run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            echo "Injected android/app/google-services.json from secret"
+          fi
           node -e "
             const fs = require('fs');
-            // 1. AndroidManifest.xml: allowBackup=false, usesCleartextTraffic=false, minimal permissions
+            // 1. AndroidManifest.xml: allowBackup=false, usesCleartextTraffic=false, minimal permissions, deep link for auth callback
             const mp = 'android/app/src/main/AndroidManifest.xml';
             let m = fs.readFileSync(mp, 'utf8');
             m = m.replace('android:allowBackup=\"true\"', 'android:allowBackup=\"false\" android:fullBackupContent=\"false\" android:usesCleartextTraffic=\"false\" android:networkSecurityConfig=\"@xml/network_security_config\" android:dataExtractionRules=\"@xml/data_extraction_rules\"');
@@ -67,6 +73,17 @@ jobs:
               if (!m.includes(p)) {
                 m = m.replace('</manifest>', '    <uses-permission android:name=\"android.permission.' + p + '\" />\n</manifest>');
               }
+            }
+            if (!m.includes('android:scheme=\"app.wateera.mobile\"')) {
+              const deepLink = [
+                '            <intent-filter>',
+                '                <action android:name=\"android.intent.action.VIEW\" />',
+                '                <category android:name=\"android.intent.category.DEFAULT\" />',
+                '                <category android:name=\"android.intent.category.BROWSABLE\" />',
+                '                <data android:scheme=\"app.wateera.mobile\" android:host=\"auth\" />',
+                '            </intent-filter>',
+              ].join('\n');
+              m = m.replace('</activity>', deepLink + '\n        </activity>');
             }
             fs.writeFileSync(mp, m);
 
@@ -85,13 +102,15 @@ jobs:
             fs.writeFileSync(vp, v);
           "
 
-      - name: Copy Launcher & Splash Icons
+      - name: Generate Launcher, Adaptive & Notification Icons
         run: |
-          python3 -c "
+          python3 -c "import PIL" 2>/dev/null || pip3 install --break-system-packages pillow
+          python3 - <<'PYEOF'
           import os
           from PIL import Image, ImageDraw
+
           im = Image.open('public/icons/icon-512.png').convert('RGBA')
-          splash_bg = (14, 17, 17, 255)
+          # Standard & round launcher mipmaps
           for d, sz in {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}.items():
               base = f'android/app/src/main/res/mipmap-{d}'
               os.makedirs(base, exist_ok=True)
@@ -102,15 +121,46 @@ jobs:
               out = Image.new('RGBA', (sz, sz), (0, 0, 0, 0))
               out.paste(r, (0, 0), mask)
               out.save(f'{base}/ic_launcher_round.png', 'PNG')
+
+          # Adaptive icon foregrounds
           for d, sz in {'mdpi': 108, 'hdpi': 162, 'xhdpi': 216, 'xxhdpi': 324, 'xxxhdpi': 432}.items():
               base = f'android/app/src/main/res/mipmap-{d}'
+              os.makedirs(base, exist_ok=True)
               canvas = Image.new('RGBA', (sz, sz), (0, 0, 0, 0))
-              isz = int(sz * 0.7)
+              isz = int(sz * 0.68)
               canvas.paste(im.resize((isz, isz), Image.Resampling.LANCZOS), ((sz - isz)//2, (sz - isz)//2))
               canvas.save(f'{base}/ic_launcher_foreground.png', 'PNG')
-          with open('android/app/src/main/res/values/ic_launcher_background.xml', 'w') as f:
-              f.write('<?xml version=\"1.0\" encoding=\"utf-8\"?><resources><color name=\"ic_launcher_background\">#0F4C5C</color></resources>\n')
-          " || true
+
+          # Adaptive icon XML (Android 8+)
+          anydpi = 'android/app/src/main/res/mipmap-anydpi-v26'
+          os.makedirs(anydpi, exist_ok=True)
+          xml = '''<?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background"/>
+              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>
+          '''
+          for name in ('ic_launcher.xml', 'ic_launcher_round.xml'):
+              with open(f'{anydpi}/{name}', 'w', encoding='utf-8') as f:
+                  f.write(xml)
+
+          os.makedirs('android/app/src/main/res/values', exist_ok=True)
+          with open('android/app/src/main/res/values/ic_launcher_background.xml', 'w', encoding='utf-8') as f:
+              f.write('<?xml version="1.0" encoding="utf-8"?><resources><color name="ic_launcher_background">#0F4C5C</color></resources>\n')
+
+          # Crisp monochrome white notification small icon (ic_stat_wateera)
+          drawable = 'android/app/src/main/res/drawable'
+          os.makedirs(drawable, exist_ok=True)
+          s = 96
+          notif = Image.new('RGBA', (s, s), (0, 0, 0, 0))
+          draw = ImageDraw.Draw(notif)
+          draw.rounded_rectangle([(18, 22), (78, 34)], radius=6, fill=(255, 255, 255, 255))
+          draw.rounded_rectangle([(18, 42), (56, 54)], radius=6, fill=(255, 255, 255, 255))
+          draw.rounded_rectangle([(62, 42), (78, 54)], radius=6, fill=(255, 255, 255, 190))
+          draw.rounded_rectangle([(18, 62), (68, 74)], radius=6, fill=(255, 255, 255, 255))
+          notif.save(f'{drawable}/ic_stat_wateera.png', 'PNG')
+          print('All launcher, adaptive, and notification icons generated successfully.')
+          PYEOF
 
       - name: Decode Signing Keystore (When Secret Is Configured)
         id: keystore

@@ -86,25 +86,25 @@ export const InsightsView: React.FC = () => {
         </p>
       </header>
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="w-card p-4">
-          <div className="flex items-center gap-2 text-xs text-[var(--secondary)]"><TrendingUp className="h-4 w-4 text-[var(--done)]" /><span>{isAr ? 'الالتزام (30 يومًا)' : '30d Consistency'}</span></div>
-          <div className="mt-2 text-3xl font-bold text-[var(--text)]"><BdiMono>{streaks.consistency30Pct}%</BdiMono></div>
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="w-card p-3.5 sm:p-4">
+          <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[var(--secondary)]"><TrendingUp className="h-4 w-4 shrink-0 text-[var(--done)]" /><span className="truncate">{isAr ? 'الالتزام (30 يومًا)' : '30d Consistency'}</span></div>
+          <div className="mt-1.5 text-2xl sm:text-3xl font-bold text-[var(--text)]"><BdiMono>{streaks.consistency30Pct}%</BdiMono></div>
         </div>
-        <div className="w-card p-4">
-          <div className="flex items-center gap-2 text-xs text-[var(--secondary)]"><Flame className="h-4 w-4 text-[var(--accent)]" /><span>{isAr ? 'السلسلة الحالية' : 'Current Streak'}</span></div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <BdiMono className="text-3xl font-bold text-[var(--text)]">{streaks.currentStreak}</BdiMono>
-            <span className="text-xs text-[var(--secondary)]">{isAr ? 'يوم' : 'days'} (<BdiMono>{streaks.bestStreak}</BdiMono>)</span>
+        <div className="w-card p-3.5 sm:p-4">
+          <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[var(--secondary)]"><Flame className="h-4 w-4 shrink-0 text-[var(--accent)]" /><span className="truncate">{isAr ? 'السلسلة الحالية' : 'Current Streak'}</span></div>
+          <div className="mt-1.5 flex items-baseline gap-1.5">
+            <BdiMono className="text-2xl sm:text-3xl font-bold text-[var(--text)]">{streaks.currentStreak}</BdiMono>
+            <span className="text-[11px] text-[var(--secondary)]">{isAr ? 'يوم' : 'd'} ({isAr ? 'أفضل:' : 'best:'} <BdiMono>{streaks.bestStreak}</BdiMono>)</span>
           </div>
         </div>
-        <div className="w-card p-4">
-          <div className="flex items-center gap-2 text-xs text-[var(--secondary)]"><Zap className="h-4 w-4 text-[var(--primary)]" /><span>{isAr ? 'ذروة الطاقة' : 'Peak Window'}</span></div>
-          <div className="mt-2 text-xl font-bold text-[var(--text)]">{windowName(windowStats.peakWindow)}</div>
+        <div className="w-card p-3.5 sm:p-4">
+          <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[var(--secondary)]"><Zap className="h-4 w-4 shrink-0 text-[var(--primary)]" /><span className="truncate">{isAr ? 'ذروة الطاقة' : 'Peak Window'}</span></div>
+          <div className="mt-1.5 text-lg sm:text-xl font-bold text-[var(--text)]">{windowName(windowStats.peakWindow)}</div>
         </div>
-        <div className="w-card p-4">
-          <div className="flex items-center gap-2 text-xs text-[var(--secondary)]"><Clock className="h-4 w-4 text-[var(--accent)]" /><span>{isAr ? 'دقائق التركيز' : 'Focus Minutes'}</span></div>
-          <div className="mt-2 text-3xl font-bold text-[var(--text)]"><BdiMono>{totalFocusMinutes}</BdiMono></div>
+        <div className="w-card p-3.5 sm:p-4">
+          <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[var(--secondary)]"><Clock className="h-4 w-4 shrink-0 text-[var(--accent)]" /><span className="truncate">{isAr ? 'دقائق التركيز' : 'Focus Minutes'}</span></div>
+          <div className="mt-1.5 text-2xl sm:text-3xl font-bold text-[var(--text)]"><BdiMono>{totalFocusMinutes}</BdiMono></div>
         </div>
       </section>
 
@@ -132,6 +132,19 @@ export const InsightsView: React.FC = () => {
             />
           ))}
         </div>
+
+        <div className="flex flex-wrap items-center justify-end gap-2 text-[11px] text-[var(--secondary)]">
+          <span>{isAr ? 'أقل' : 'Less'}</span>
+          <span className="h-3 w-3 rounded-[3px] border border-[var(--border)] bg-[var(--elevated)]" />
+          <span className="h-3 w-3 rounded-[3px]" style={{ backgroundColor: 'color-mix(in srgb, var(--done) 28%, var(--elevated))' }} />
+          <span className="h-3 w-3 rounded-[3px]" style={{ backgroundColor: 'color-mix(in srgb, var(--done) 58%, var(--elevated))' }} />
+          <span className="h-3 w-3 rounded-[3px] bg-[var(--done)]" />
+          <span>{isAr ? 'أكثر' : 'More'}</span>
+          <span className="ms-2 inline-flex items-center gap-1">
+            <span className="h-3 w-3 rounded-[3px] border border-[var(--skipped)] bg-[var(--skipped-soft)]" />
+            {isAr ? 'سماح' : 'Grace'}
+          </span>
+        </div>
       </section>
 
       <section className="w-card space-y-3 p-5">
@@ -156,19 +169,55 @@ export const InsightsView: React.FC = () => {
       </section>
 
       <ModalSheet open={selectedDate !== null} onClose={() => setSelectedDate(null)} title={selectedDate ? `${isAr ? 'تفاصيل اليوم' : 'Day detail'} — ${selectedDate}` : ''} closeLabel={isAr ? 'إغلاق' : 'Close'}>
-        {selectedDate && (
-          <div className="space-y-3">
-            {dailyNotes.find((n) => n.dateKey === selectedDate)?.reflection && (
-              <div className="w-card-elevated p-3 text-sm text-[var(--text)]">
-                {dailyNotes.find((n) => n.dateKey === selectedDate)?.reflection}
-              </div>
-            )}
-            <div className="text-xs text-[var(--secondary)]">
-              {isAr ? 'المهام المُسجّلة:' : 'Logged tasks:'}{' '}
-              <BdiMono>{dailyTaskLogs.filter((l) => l.dateKey === selectedDate).length}</BdiMono>
+        {selectedDate && (() => {
+          const dayLogs = dailyTaskLogs.filter((l) => l.dateKey === selectedDate);
+          const taskTitleMap = new Map(blueprintTasks.map((t) => [t.id, t.title]));
+          const note = dailyNotes.find((n) => n.dateKey === selectedDate);
+          return (
+            <div className="space-y-3">
+              {note?.isGraceDay && (
+                <div className="rounded-[var(--radius-sm)] border border-[var(--skipped)] bg-[var(--skipped-soft)] px-3 py-2 text-xs font-medium text-[var(--skipped)]">
+                  {isAr ? 'تم تفعيل يوم سماح في هذا اليوم.' : 'Grace day active on this date.'}
+                </div>
+              )}
+              {note?.reflection && (
+                <div className="w-card-elevated p-3 text-sm text-[var(--text)]">
+                  <bdi>{note.reflection}</bdi>
+                </div>
+              )}
+              {dayLogs.length === 0 ? (
+                <p className="text-xs text-[var(--secondary)]">
+                  {isAr ? 'لا توجد مهام مُسجّلة في هذا اليوم.' : 'No tasks logged on this date.'}
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  {dayLogs.map((l) => (
+                    <div key={l.id} className="w-card-elevated flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                      <span className="truncate text-[var(--text)]">
+                        <bdi>{taskTitleMap.get(l.blueprintTaskId) ?? (isAr ? 'مهمة' : 'Task')}</bdi>
+                      </span>
+                      <span
+                        className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                        style={{
+                          backgroundColor: l.status === 'done' ? 'var(--done-soft)' : 'var(--elevated)',
+                          color: l.status === 'done' ? 'var(--done)' : 'var(--secondary)',
+                        }}
+                      >
+                        {l.status === 'done'
+                          ? isAr ? 'منجز' : 'Done'
+                          : l.status === 'deferred'
+                            ? isAr ? 'مؤجّل' : 'Deferred'
+                            : l.status === 'skipped'
+                              ? isAr ? 'متجاوز' : 'Skipped'
+                              : isAr ? 'معلّق' : 'Pending'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          </div>
-        )}
+          );
+        })()}
       </ModalSheet>
     </div>
   );

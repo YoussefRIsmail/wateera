@@ -1,7 +1,7 @@
 /**
  * Wateera (وتيرة) — Copyright (c) 2026 Eng. Youssef Reda. All rights reserved.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CalendarPlus,
   Check,
@@ -72,6 +72,9 @@ export const TodayView: React.FC = () => {
   };
 
   const [reflection, setReflection] = useState(currentNote.reflection);
+  useEffect(() => {
+    setReflection(currentNote.reflection);
+  }, [currentNote.reflection]);
   const [addOpen, setAddOpen] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newWindow, setNewWindow] = useState<EnergyWindow>(currentWindow);
@@ -114,9 +117,11 @@ export const TodayView: React.FC = () => {
       updatedAt: now,
       deviceId,
     });
+    let deferredAdHocId: string | null = null;
     if (status === 'deferred') {
+      deferredAdHocId = createId('adh');
       await db.adHocTasks.put({
-        id: createId('adh'),
+        id: deferredAdHocId,
         dateKey: addDays(dateKey, 1),
         title: task.title,
         window: task.window,
@@ -138,6 +143,7 @@ export const TodayView: React.FC = () => {
       async () => {
         if (prevLog) await db.dailyTaskLogs.put(prevLog);
         else await db.dailyTaskLogs.delete(id);
+        if (deferredAdHocId) await db.adHocTasks.delete(deferredAdHocId);
         await reload();
       }
     );
@@ -478,12 +484,18 @@ export const TodayView: React.FC = () => {
             onChange={(e) => setNewTitle(e.target.value)}
           />
           <div className="grid grid-cols-2 gap-3">
-            <select className="w-input text-sm" value={newWindow} onChange={(e) => setNewWindow(e.target.value as EnergyWindow)}>
-              {WINDOWS.map((w) => (
-                <option key={w} value={w}>{windowLabel(w)}</option>
-              ))}
-            </select>
-            <input type="time" className="w-input font-mono text-sm" value={newTime} onChange={(e) => setNewTime(e.target.value)} />
+            <label className="space-y-1 text-xs font-medium text-[var(--secondary)]">
+              <span>{isAr ? 'النافذة' : 'Window'}</span>
+              <select className="w-input text-sm" value={newWindow} onChange={(e) => setNewWindow(e.target.value as EnergyWindow)}>
+                {WINDOWS.map((w) => (
+                  <option key={w} value={w}>{windowLabel(w)}</option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1 text-xs font-medium text-[var(--secondary)]">
+              <span>{isAr ? 'الوقت (اختياري)' : 'Time (optional)'}</span>
+              <input type="time" className="w-input font-mono text-sm" value={newTime} onChange={(e) => setNewTime(e.target.value)} />
+            </label>
           </div>
           <div className="flex gap-2">
             {(['core', 'flexible'] as const).map((p) => (

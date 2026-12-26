@@ -1,10 +1,22 @@
 {
-  "latestVersion": "1.0.0",
+  "latestVersion": "1.1.0",
   "minSupportedVersion": "1.0.0",
-  "apkUrl": "https://github.com/YoussefRIsmail/wateera/releases/download/v1.0.0/Wateera-v1.0.0-installable.apk",
-  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "apkUrl": "https://github.com/YoussefRIsmail/wateera/releases/download/v1.1.0/Wateera-v1.1.0-installable.apk",
+  "sha256": "",
   "sizeBytes": 0,
-  "publishedAt": "2026-12-26T15:20:00Z",
-  "notesAr": ["الإصدار الأول الكامل من تطبيق وَتيرة (v1.0.0)"],
-  "notesEn": ["Initial complete production release of Wateera (v1.0.0)"]
+  "publishedAt": "2026-12-26T15:45:00Z",
+  "notesAr": [
+    "شاشة افتتاحية متحركة وشاشات تعريفية بوظائف التطبيق",
+    "تفعيل أيقونة التطبيق وأيقونة الإشعارات والخطوط العربية الكاملة",
+    "جدولة إشعارات تلقائية ذكية تحترم ساعات الهدوء",
+    "تسجيل دخول Google متكامل على أندرويد والويب",
+    "أصوات تركيز محيطية مدمجة وتحسينات السِّجل والإيقاع"
+  ],
+  "notesEn": [
+    "Branded splash intro and walkthrough onboarding carousel",
+    "Adaptive Android launcher icon, notification icon, and fixed CSP Arabic fonts",
+    "Real scheduled recurring notifications with quiet hours support",
+    "Integrated Google Sign-In on Android and Web",
+    "Built-in ambient focus sounds and Insights/Blueprints upgrades"
+  ]
 }

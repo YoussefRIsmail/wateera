@@ -76,20 +76,28 @@ export function computeStreaks(
 
   let current = 0;
   let curGrace = 0;
+  let hasAnyDone = false;
   for (let i = 0; i < 84; i++) {
     if (i > 0 && i % 7 === 0) curGrace = 0;
     const state = isSatisfied(addDays(todayKey, -i));
-    if (state === 'done' || state === 'rest') {
+    if (state === 'done') {
+      hasAnyDone = true;
       current += 1;
-    } else if (state === 'grace' || (i > 0 && curGrace < graceDaysPerWeek)) {
-      curGrace += 1;
-      current += 1;
+    } else if (state === 'rest') {
+      if (hasAnyDone) current += 1;
+      else if (i > 0) continue;
+    } else if (state === 'grace' || (hasAnyDone && i > 0 && curGrace < graceDaysPerWeek)) {
+      if (hasAnyDone || state === 'grace') {
+        curGrace += 1;
+        if (hasAnyDone) current += 1;
+      }
     } else if (i === 0) {
       continue;
     } else {
       break;
     }
   }
+  if (!hasAnyDone) current = 0;
 
   return { currentStreak: current, bestStreak: best, consistency30Pct };
 }

@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   Bell,
+  Check,
   Cloud,
   Copy,
   Download,
@@ -29,10 +30,16 @@ import {
   firebaseAuth,
   finishRedirectSignIn,
   isOwnerAnalyticsAdmin,
+  registerNativeAuthDeepLinkListener,
   signInWithGoogle,
   signOutAccount,
 } from '@/platform/auth';
-import { sendTestNotification } from '@/platform/notifications';
+import {
+  getNotificationPermissionState,
+  requestNotificationPermission,
+  sendTestNotification,
+  type NotificationPermState,
+} from '@/platform/notifications';
 import { pickNotificationLine } from '@/core/notifications-content';
 import {
   applyBackupPayload,
@@ -61,7 +68,15 @@ const THEMES: Array<{ id: ThemeId; ar: string; en: string; swatch: string }> = [
 ];
 
 export const VaultView: React.FC = () => {
-  const { settings, updateSettings, reload, dailyTaskLogs, blueprints, blueprintTasks } = useApp();
+  const {
+    settings,
+    updateSettings,
+    reload,
+    dailyTaskLogs,
+    blueprints,
+    blueprintTasks,
+    scheduledReminderCount,
+  } = useApp();
   const { showToast } = useUiStore();
   const isAr = settings.language === 'ar';
   const fileRef = useRef<HTMLInputElement>(null);
@@ -74,6 +89,11 @@ export const VaultView: React.FC = () => {
   const [syncCodeText, setSyncCodeText] = useState('');
   const [resetOpen, setResetOpen] = useState(false);
   const [ownerStats, setOwnerStats] = useState<Array<{ uid: string } & ActiveUserHeartbeat>>([]);
+  const [notifPerm, setNotifPerm] = useState<NotificationPermState>('prompt');
+
+  useEffect(() => {
+    void getNotificationPermissionState().then(setNotifPerm);
+  }, [settings.notificationsEnabled]);
 
   useEffect(() => {
     void finishRedirectSignIn().then((res) => {
@@ -82,12 +102,26 @@ export const VaultView: React.FC = () => {
         setDriveToken(res.driveAccessToken);
       }
     });
-    return onAuthStateChanged(firebaseAuth, (u) => {
+    const unsubDeepLink = registerNativeAuthDeepLinkListener(
+      (res) => {
+        setUser(res.user);
+        setDriveToken(res.driveAccessToken);
+        showToast(isAr ? 'تم تسجيل الدخول بـ Google بنجاح.' : 'Signed in with Google.');
+      },
+      () => {
+        showToast(isAr ? 'تعذّر إكمال تسجيل الدخول.' : 'Could not complete sign-in.');
+      }
+    );
+    const unsubAuth = onAuthStateChanged(firebaseAuth, (u) => {
       setUser(u);
       if (u) void pingActiveUserHeartbeat(u);
       else setDriveToken(null);
     });
-  }, []);
+    return () => {
+      unsubDeepLink();
+      unsubAuth();
+    };
+  }, [isAr, showToast]);
 
   useEffect(() => {
     if (!isOwnerAnalyticsAdmin(user)) return;
@@ -98,6 +132,7 @@ export const VaultView: React.FC = () => {
     const payload = await createBackupPayload();
     await exportFile(`wateera-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(payload, null, 2));
     await updateSettings({ lastBackupAt: payload.exportedAt });
+    showToast(isAr ? 'تم تصدير النسخة الاحتياطية.' : 'Backup exported.');
   };
 
   const handleExportEncrypted = async () => {
@@ -140,11 +175,7 @@ export const VaultView: React.FC = () => {
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      showToast(
-        msg.includes('native-requires-google-services')
-          ? isAr ? 'استخدم المتصفح لتسجيل الدخول أو رمز المزامنة.' : 'Use browser sign-in or Sync Code.'
-          : msg
-      );
+      showToast(msg || (isAr ? 'تعذّر تسجيل الدخول بـ Google.' : 'Google sign-in failed.'));
     }
   };
 
@@ -178,6 +209,26 @@ export const VaultView: React.FC = () => {
     }
   };
 
+  const toggleNotificationsMaster = async () => {
+    if (!settings.notificationsEnabled) {
+      const perm = await requestNotificationPermission();
+      setNotifPerm(perm);
+      if (perm !== 'granted') {
+        showToast(
+          isAr
+            ? 'يرجى السماح بإذن الإشعارات من إعدادات الجهاز.'
+            : 'Please allow notification permission in device settings.'
+        );
+        return;
+      }
+      await updateSettings({ notificationsEnabled: true });
+      showToast(isAr ? 'تم تفعيل الإشعارات والجدولة التلقائية.' : 'Notifications enabled.');
+    } else {
+      await updateSettings({ notificationsEnabled: false });
+      showToast(isAr ? 'تم إيقاف الإشعارات المجدولة.' : 'Notifications paused.');
+    }
+  };
+
   const toggleTopic = async (topic: NotificationTopic) => {
     const has = settings.notificationTopics.includes(topic);
     const next = has
@@ -186,13 +237,22 @@ export const VaultView: React.FC = () => {
     await updateSettings({ notificationTopics: next });
   };
 
+  const permLabel =
+    notifPerm === 'granted'
+      ? isAr ? 'الإذن مفعّل' : 'Granted'
+      : notifPerm === 'denied'
+        ? isAr ? 'الإذن مرفوض' : 'Denied'
+        : notifPerm === 'unsupported'
+          ? isAr ? 'غير مدعوم' : 'Unsupported'
+          : isAr ? 'بانتظار التفعيل' : 'Not enabled';
+
   return (
     <div className="w-full min-w-0 space-y-5">
       <header className="space-y-2">
         <h1 className="text-2xl font-bold text-[var(--text)]">{isAr ? 'البيانات والإعدادات' : 'Vault & Settings'}</h1>
         <div className="inline-flex items-center gap-2 rounded-full border border-[var(--done)] bg-[var(--done-soft)] px-3 py-1 text-xs font-medium text-[var(--done)]">
           <ShieldCheck className="h-4 w-4" />
-          <span>{isAr ? 'محفوظ محليًا على جهازك — بدون حساب' : 'Stored locally — zero forced account'}</span>
+          <span>{isAr ? 'محفوظ محليًا على جهازك — بدون حساب إجباري' : 'Stored locally — zero forced account'}</span>
         </div>
         <div className="flex flex-wrap gap-3 text-xs text-[var(--secondary)]">
           <span>{isAr ? 'الأنماط:' : 'Blueprints:'} <BdiMono>{blueprints.length}</BdiMono></span>
@@ -215,25 +275,32 @@ export const VaultView: React.FC = () => {
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {THEMES.map((th) => {
-            const active = settings.themeMode === 'manual' && settings.themeId === th.id;
+            const active = settings.themeId === th.id;
             return (
               <button
                 key={th.id}
                 type="button"
                 onClick={() => void updateSettings({ themeMode: 'manual', themeId: th.id })}
-                className={`flex min-h-[44px] items-center gap-2 rounded-[var(--radius-md)] border px-3 text-xs font-medium ${active ? 'border-[var(--primary)] bg-[var(--elevated)] text-[var(--text)]' : 'border-[var(--border)] bg-[var(--surface)] text-[var(--secondary)]'}`}
+                className={`flex min-h-[46px] items-center justify-between gap-2 rounded-[var(--radius-md)] border-2 px-3 text-xs font-medium ${
+                  active
+                    ? 'border-[var(--primary)] bg-[var(--elevated)] text-[var(--text)]'
+                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--secondary)]'
+                }`}
               >
-                <span className="h-3.5 w-3.5 shrink-0 rounded-full" style={{ backgroundColor: th.swatch }} />
-                <span className="truncate">{isAr ? th.ar : th.en}</span>
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="h-3.5 w-3.5 shrink-0 rounded-full ring-1 ring-black/10" style={{ backgroundColor: th.swatch }} />
+                  <span className="truncate">{isAr ? th.ar : th.en}</span>
+                </span>
+                {active && <Check className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />}
               </button>
             );
           })}
         </div>
       </section>
 
-      {/* Language & Hijri Offset */}
+      {/* Preferences & Energy Windows */}
       <section className="w-card space-y-4 p-5">
-        <h2 className="text-sm font-semibold text-[var(--text)]">{isAr ? 'التفضيلات' : 'Preferences'}</h2>
+        <h2 className="text-sm font-semibold text-[var(--text)]">{isAr ? 'التفضيلات ونوافذ الطاقة' : 'Preferences & Windows'}</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <select className="w-input text-sm" value={settings.language} onChange={(e) => void updateSettings({ language: e.target.value as 'ar' | 'en' })}>
             <option value="ar">العربية (RTL)</option>
@@ -251,6 +318,53 @@ export const VaultView: React.FC = () => {
             {[0, 1, 2, 3].map((g) => <option key={g} value={g}>{isAr ? `أيام السماح أسبوعيًا: ${g}` : `Grace days/week: ${g}`}</option>)}
           </select>
         </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          <label className="space-y-1 text-[11px] font-medium text-[var(--secondary)]">
+            <span>{isAr ? 'الصباح' : 'Morning'}</span>
+            <input
+              type="time"
+              className="w-input px-2 font-mono text-xs"
+              value={settings.windows.morningStart}
+              onChange={(e) => void updateSettings({ windows: { ...settings.windows, morningStart: e.target.value } })}
+            />
+          </label>
+          <label className="space-y-1 text-[11px] font-medium text-[var(--secondary)]">
+            <span>{isAr ? 'المنتصف' : 'Midday'}</span>
+            <input
+              type="time"
+              className="w-input px-2 font-mono text-xs"
+              value={settings.windows.middayStart}
+              onChange={(e) => void updateSettings({ windows: { ...settings.windows, middayStart: e.target.value } })}
+            />
+          </label>
+          <label className="space-y-1 text-[11px] font-medium text-[var(--secondary)]">
+            <span>{isAr ? 'المساء' : 'Evening'}</span>
+            <input
+              type="time"
+              className="w-input px-2 font-mono text-xs"
+              value={settings.windows.eveningStart}
+              onChange={(e) => void updateSettings({ windows: { ...settings.windows, eveningStart: e.target.value } })}
+            />
+          </label>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => void updateSettings({ showHijriDate: !settings.showHijriDate })}
+            className={`min-h-[38px] rounded-full border px-3 text-xs font-medium ${settings.showHijriDate ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]' : 'border-[var(--border)] text-[var(--secondary)]'}`}
+          >
+            {isAr ? 'عرض التاريخ الهجري' : 'Show Hijri date'}
+          </button>
+          <button
+            type="button"
+            onClick={() => void updateSettings({ autoCheckUpdates: !settings.autoCheckUpdates })}
+            className={`min-h-[38px] rounded-full border px-3 text-xs font-medium ${settings.autoCheckUpdates ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]' : 'border-[var(--border)] text-[var(--secondary)]'}`}
+          >
+            {isAr ? 'فحص التحديثات تلقائيًا' : 'Auto-check updates'}
+          </button>
+        </div>
       </section>
 
       {/* Google Sign-In & Drive appDataFolder Sync */}
@@ -259,8 +373,17 @@ export const VaultView: React.FC = () => {
           <Cloud className="h-4 w-4" />
           <h2 className="text-sm font-semibold text-[var(--text)]">{isAr ? 'حساب Google ومزامنة Drive (اختياري)' : 'Google Account & Drive Sync'}</h2>
         </div>
+        <p className="text-xs leading-relaxed text-[var(--secondary)]">
+          {isAr
+            ? 'مزامنة خاصة وآمنة داخل مساحة التطبيق المخفية (appDataFolder) في Google Drive الخاص بك فقط.'
+            : 'Private sync stored strictly inside your own Google Drive hidden appDataFolder.'}
+        </p>
         {!user ? (
-          <button type="button" onClick={() => void handleSignIn(false)} className="inline-flex min-h-[44px] items-center gap-2 rounded-[var(--radius-md)] bg-[var(--primary)] px-4 text-sm font-medium text-[var(--on-primary)]">
+          <button
+            type="button"
+            onClick={() => void handleSignIn(true)}
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[var(--radius-md)] bg-[var(--primary)] px-4 text-sm font-medium text-[var(--on-primary)] sm:w-auto"
+          >
             <LogIn className="h-4 w-4" />
             <span>{isAr ? 'تسجيل الدخول بـ Google' : 'Sign in with Google'}</span>
           </button>
@@ -277,8 +400,8 @@ export const VaultView: React.FC = () => {
               </button>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => void handleDriveSync('push')} className="min-h-[42px] rounded-[var(--radius-md)] bg-[var(--primary)] px-4 text-xs font-medium text-[var(--on-primary)]">{isAr ? 'رفع إلى Drive' : 'Push to Drive'}</button>
-              <button type="button" onClick={() => void handleDriveSync('pull')} className="min-h-[42px] rounded-[var(--radius-md)] border border-[var(--primary)] px-4 text-xs font-medium text-[var(--text)]">{isAr ? 'استرجاع ودمج من Drive' : 'Pull & Merge'}</button>
+              <button type="button" onClick={() => void handleDriveSync('push')} className="min-h-[42px] flex-1 rounded-[var(--radius-md)] bg-[var(--primary)] px-4 text-xs font-medium text-[var(--on-primary)] sm:flex-none">{isAr ? 'رفع إلى Drive' : 'Push to Drive'}</button>
+              <button type="button" onClick={() => void handleDriveSync('pull')} className="min-h-[42px] flex-1 rounded-[var(--radius-md)] border border-[var(--primary)] px-4 text-xs font-medium text-[var(--text)] sm:flex-none">{isAr ? 'استرجاع ودمج من Drive' : 'Pull & Merge'}</button>
             </div>
           </div>
         )}
@@ -322,17 +445,79 @@ export const VaultView: React.FC = () => {
           </button>
           <input ref={fileRef} type="file" accept=".json,.enc,application/json" className="hidden" onChange={(e) => void handleFileImport(e)} />
         </div>
-        <div className="flex flex-wrap gap-2 pt-1">
-          <input type="password" className="w-input min-w-[180px] flex-1 text-xs" placeholder={isAr ? 'كلمة مرور للتشفير (AES-GCM-256)' : 'Encryption password (min 6)'} value={encPassword} onChange={(e) => setEncPassword(e.target.value)} />
-          <button type="button" onClick={() => void handleExportEncrypted()} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--accent)] px-3.5 text-xs font-medium text-[var(--accent)]">
-            <Lock className="h-4 w-4" /><span>{isAr ? 'تصدير مشفّر' : 'Export .enc'}</span>
+        <div className="space-y-2 pt-1">
+          <input
+            type="password"
+            className="w-input w-full text-xs"
+            placeholder={isAr ? 'كلمة مرور للتشفير (AES-GCM-256 — 6 أحرف فأكثر)' : 'Encryption password (AES-GCM-256, min 6)'}
+            value={encPassword}
+            onChange={(e) => setEncPassword(e.target.value)}
+          />
+          <button
+            type="button"
+            onClick={() => void handleExportEncrypted()}
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--accent)] px-3.5 text-xs font-medium text-[var(--accent)] sm:w-auto"
+          >
+            <Lock className="h-4 w-4" /><span>{isAr ? 'تصدير نسخة مشفّرة (.enc)' : 'Export encrypted (.enc)'}</span>
           </button>
         </div>
       </section>
 
-      {/* Notifications & Topics */}
-      <section className="w-card space-y-3 p-5">
-        <h2 className="text-sm font-semibold text-[var(--text)]">{isAr ? 'التذكيرات والمحتوى الهادئ' : 'Notifications'}</h2>
+      {/* Full Notifications Scheduler & Quiet Hours */}
+      <section className="w-card space-y-4 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-[var(--text)]">{isAr ? 'التذكيرات والمحتوى الهادئ' : 'Notifications & Quiet Hours'}</h2>
+          <span
+            className="rounded-full px-2.5 py-0.5 text-[11px] font-medium"
+            style={{
+              backgroundColor: notifPerm === 'granted' ? 'var(--done-soft)' : 'var(--elevated)',
+              color: notifPerm === 'granted' ? 'var(--done)' : 'var(--secondary)',
+            }}
+          >
+            {permLabel}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void toggleNotificationsMaster()}
+          className={`flex min-h-[46px] w-full items-center justify-between rounded-[var(--radius-md)] border px-4 text-xs font-semibold ${
+            settings.notificationsEnabled
+              ? 'border-[var(--done)] bg-[var(--done-soft)] text-[var(--done)]'
+              : 'border-[var(--border)] bg-[var(--elevated)] text-[var(--text)]'
+          }`}
+        >
+          <span>
+            {settings.notificationsEnabled
+              ? isAr ? 'التذكيرات التلقائية مُفعّلة' : 'Scheduled reminders active'
+              : isAr ? 'تفعيل التذكيرات التلقائية' : 'Enable scheduled reminders'}
+          </span>
+          <BdiMono>
+            {settings.notificationsEnabled ? scheduledReminderCount : 0}
+          </BdiMono>
+        </button>
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className="space-y-1 text-[11px] font-medium text-[var(--secondary)]">
+            <span>{isAr ? 'بداية ساعات الهدوء' : 'Quiet hours start'}</span>
+            <input
+              type="time"
+              className="w-input font-mono text-xs"
+              value={settings.quietHoursStart}
+              onChange={(e) => void updateSettings({ quietHoursStart: e.target.value })}
+            />
+          </label>
+          <label className="space-y-1 text-[11px] font-medium text-[var(--secondary)]">
+            <span>{isAr ? 'نهاية ساعات الهدوء' : 'Quiet hours end'}</span>
+            <input
+              type="time"
+              className="w-input font-mono text-xs"
+              value={settings.quietHoursEnd}
+              onChange={(e) => void updateSettings({ quietHoursEnd: e.target.value })}
+            />
+          </label>
+        </div>
+
         <div className="flex flex-wrap gap-2">
           {([
             { id: 'spiritual', ar: 'ديني وأذكار', en: 'Spiritual' },
@@ -347,16 +532,28 @@ export const VaultView: React.FC = () => {
             );
           })}
         </div>
-        <button type="button" onClick={async () => { const ok = await sendTestNotification(isAr ? 'وَتيرة' : 'Wateera', pickNotificationLine(settings.notificationTopics)); showToast(ok ? (isAr ? 'تم الإرسال' : 'Sent') : (isAr ? 'فعّل إذن الإشعارات' : 'Enable permission')); }} className="inline-flex min-h-[42px] items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--elevated)] px-3.5 text-xs font-medium">
-          <Bell className="h-4 w-4" /><span>{isAr ? 'إشعار تجريبي' : 'Test ping'}</span>
+
+        <button
+          type="button"
+          onClick={async () => {
+            const ok = await sendTestNotification(
+              isAr ? 'وَتيرة' : 'Wateera',
+              pickNotificationLine(settings.notificationTopics)
+            );
+            setNotifPerm(await getNotificationPermissionState());
+            showToast(ok ? (isAr ? 'تم إرسال الإشعار التجريبي.' : 'Test notification sent.') : (isAr ? 'فعّل إذن الإشعارات أولًا.' : 'Enable permission first.'));
+          }}
+          className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--elevated)] px-3.5 text-xs font-medium sm:w-auto"
+        >
+          <Bell className="h-4 w-4" /><span>{isAr ? 'إرسال إشعار تجريبي' : 'Send test ping'}</span>
         </button>
       </section>
 
-      {/* Updater & Developer Ownership Card */}
+      {/* Updater & Brand / Developer Card */}
       <section className="w-card space-y-4 border-[var(--primary)] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <BrandMark size={36} />
+            <BrandMark size={38} />
             <div>
               <h2 className="text-base font-bold text-[var(--text)]">وَتيرة (<bdi>Wateera</bdi>)</h2>
               <p className="text-xs text-[var(--secondary)]">{isAr ? 'الإصدار:' : 'Version:'} <BdiMono>v{APP_VERSION}</BdiMono></p>
@@ -375,20 +572,14 @@ export const VaultView: React.FC = () => {
           </div>
         )}
 
-        <p className="text-xs leading-relaxed text-[var(--secondary)]">
-          {isAr
-            ? 'هذا التطبيق عمل أصلي ومستقل بالكامل من تطوير Eng. Youssef Reda. جميع الحقوق الفكرية والبرمجية محفوظة، ولا يُسمح بنسخه أو إعادة توزيعه دون إذن خطي مسبق.'
-            : 'Wateera is an original, independent application developed by Eng. Youssef Reda. All rights reserved.'}
-        </p>
-
         <div className="grid gap-2 sm:grid-cols-3">
-          <a href={DEVELOPER_INFO.phoneHref} className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium">
+          <a href={DEVELOPER_INFO.phoneHref} className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium">
             <Phone className="h-4 w-4 text-[var(--primary)]" /><BdiMono>{DEVELOPER_INFO.phoneDisplay}</BdiMono>
           </a>
-          <a href={DEVELOPER_INFO.whatsappHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium">
+          <a href={DEVELOPER_INFO.whatsappHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium">
             <MessageCircle className="h-4 w-4 text-[var(--done)]" /><span>{isAr ? 'واتساب' : 'WhatsApp'}</span>
           </a>
-          <a href={DEVELOPER_INFO.emailHref} className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium">
+          <a href={DEVELOPER_INFO.emailHref} className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium">
             <Mail className="h-4 w-4 text-[var(--accent)]" /><BdiMono className="truncate">{DEVELOPER_INFO.email}</BdiMono>
           </a>
         </div>
@@ -399,7 +590,7 @@ export const VaultView: React.FC = () => {
       </section>
 
       <section className="w-card border-[var(--danger)] p-4">
-        <button type="button" onClick={() => setResetOpen(true)} className="inline-flex min-h-[44px] items-center gap-2 rounded-[var(--radius-md)] border border-[var(--danger)] bg-[var(--danger-soft)] px-4 text-xs font-semibold text-[var(--danger)]">
+        <button type="button" onClick={() => setResetOpen(true)} className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[var(--radius-md)] border border-[var(--danger)] bg-[var(--danger-soft)] px-4 text-xs font-semibold text-[var(--danger)] sm:w-auto">
           <Trash2 className="h-4 w-4" /><span>{isAr ? 'مسح جميع البيانات المحلية' : 'Reset all local data'}</span>
         </button>
       </section>
