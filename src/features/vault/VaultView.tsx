@@ -32,7 +32,7 @@ import {
   signInWithGoogle,
   signOutAccount,
 } from '@/platform/auth';
-import { requestNotificationPermission, sendTestNotification } from '@/platform/notifications';
+import { sendTestNotification } from '@/platform/notifications';
 import { pickNotificationLine } from '@/core/notifications-content';
 import {
   applyBackupPayload,
