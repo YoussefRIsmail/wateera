@@ -15,7 +15,6 @@ import {
 import { getFirestore } from 'firebase/firestore';
 import { App as CapApp } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
-import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { isNativePlatform } from './index';
 
@@ -93,7 +92,7 @@ export function registerNativeAuthDeepLinkListener(
     }
   }).then((handle) => {
     removeFn = () => void handle.remove();
-  });
+  }).catch(() => {});
 
   return () => {
     active = false;
@@ -116,23 +115,8 @@ export async function signInWithGoogle(includeDriveScope = false): Promise<{
   redirected?: boolean;
 }> {
   if (isNativePlatform()) {
-    // 1. Try true native in-app system account picker first (requires google-services.json + SHA-1)
-    try {
-      const res = await FirebaseAuthentication.signInWithGoogle({
-        scopes: includeDriveScope ? [DRIVE_APPDATA_SCOPE] : [],
-      });
-      const idToken = res.credential?.idToken;
-      const accessToken = res.credential?.accessToken ?? null;
-      if (idToken) {
-        const cred = GoogleAuthProvider.credential(idToken, accessToken ?? undefined);
-        const userCred = await signInWithCredential(firebaseAuth, cred);
-        return { user: userCred.user, driveAccessToken: accessToken };
-      }
-    } catch {
-      // Fallback below when google-services.json is not yet bundled in the APK
-    }
-
-    // 2. Seamless Chrome Custom Tab redirect -> automatic Deep Link return into app (zero manual copy)
+    // Open Chrome Custom Tab over the app (uses device's signed-in Google accounts)
+    // and automatically returns into Wateera via app.wateera.mobile://auth/callback.
     const state = createNonce();
     localStorage.setItem(NATIVE_STATE_KEY, state);
     const bridgeUrl = `${NATIVE_AUTH_WEB_BRIDGE}?native_auth=1&state=${encodeURIComponent(state)}&drive=${includeDriveScope ? '1' : '0'}`;
@@ -196,8 +180,5 @@ export async function finishRedirectSignIn(): Promise<{
 }
 
 export async function signOutAccount(): Promise<void> {
-  if (isNativePlatform()) {
-    await FirebaseAuthentication.signOut().catch(() => {});
-  }
   await signOut(firebaseAuth);
 }

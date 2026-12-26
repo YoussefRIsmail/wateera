@@ -1,22 +1,18 @@
 {
-  "latestVersion": "1.1.0",
+  "latestVersion": "1.1.1",
   "minSupportedVersion": "1.0.0",
-  "apkUrl": "https://github.com/YoussefRIsmail/wateera/releases/download/v1.1.0/Wateera-v1.1.0-installable.apk",
+  "apkUrl": "https://github.com/YoussefRIsmail/wateera/releases/download/v1.1.1/Wateera-v1.1.1-release.apk",
   "sha256": "",
   "sizeBytes": 0,
-  "publishedAt": "2026-12-26T15:45:00Z",
+  "publishedAt": "2026-12-26T16:12:00Z",
   "notesAr": [
-    "شاشة افتتاحية متحركة وشاشات تعريفية بوظائف التطبيق",
-    "تفعيل أيقونة التطبيق وأيقونة الإشعارات والخطوط العربية الكاملة",
-    "جدولة إشعارات تلقائية ذكية تحترم ساعات الهدوء",
-    "تسجيل دخول Google متكامل على أندرويد والويب",
-    "أصوات تركيز محيطية مدمجة وتحسينات السِّجل والإيقاع"
+    "إصلاح جذري لمشكلة إغلاق التطبيق الإجباري (Crash) على أندرويد",
+    "استخدام تسجيل الدخول الآمن عبر نافذة Chrome Custom Tab والعودة التلقائية للتطبيق بدون نسخ كود",
+    "الإبقاء على كافة مزايا v1.1.0: الشاشة الافتتاحية، الأيقونات التكيفية، الإشعارات المجدولة، وأصوات التركيز"
   ],
   "notesEn": [
-    "Branded splash intro and walkthrough onboarding carousel",
-    "Adaptive Android launcher icon, notification icon, and fixed CSP Arabic fonts",
-    "Real scheduled recurring notifications with quiet hours support",
-    "Integrated Google Sign-In on Android and Web",
-    "Built-in ambient focus sounds and Insights/Blueprints upgrades"
+    "Fixed Android force-close crash by removing native Firebase plugin",
+    "Crash-free Google Sign-In via Chrome Custom Tab with automatic deep-link return",
+    "Keeps all v1.1.0 features: Splash intro, adaptive icons, scheduled notifications, and ambient focus audio"
   ]
 }

@@ -20,10 +20,6 @@ const config: CapacitorConfig = {
       smallIcon: 'ic_stat_wateera',
       iconColor: '#0F4C5C',
     },
-    FirebaseAuthentication: {
-      skipNativeAuth: false,
-      providers: ['google.com'],
-    },
   },
 };
 
