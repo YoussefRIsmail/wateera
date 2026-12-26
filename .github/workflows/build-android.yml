@@ -183,7 +183,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           ./gradlew assembleRelease bundleRelease \
-            -Pandroid.injected.signing.store.file=release.keystore \
+            -Pandroid.injected.signing.store.file="$(pwd)/app/release.keystore" \
             -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
             -Pandroid.injected.signing.key.alias="$ANDROID_KEYSTORE_ALIAS" \
             -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD" \
@@ -223,8 +223,8 @@ jobs:
             "sha256": "${APK_SHA}",
             "sizeBytes": ${APK_SIZE},
             "publishedAt": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
-            "notesAr": ["الإصدار الأول الكامل من تطبيق وَتيرة (v${V})"],
-            "notesEn": ["Initial complete release of Wateera (v${V})"]
+            "notesAr": ["تحديث تطبيق وَتيرة (v${V}) — تسجيل الدخول بحساب النظام + أيقونة التطبيق + إشعارات مجدولة + شاشة افتتاحية"],
+            "notesEn": ["Wateera update (v${V}) — Native Google Sign-In + Adaptive Icons + Scheduled Notifications + Splash Intro"]
           }
           EOF
           ls -lh
