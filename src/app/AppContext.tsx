@@ -15,7 +15,7 @@ import type {
   ThemeId,
   UserSettings,
 } from '@/core/types';
-import { hideSplashScreen, syncSystemTheme } from '@/platform/systemUi';
+import { syncSystemTheme } from '@/platform/systemUi';
 import { syncScheduledNotifications } from '@/platform/notifications';
 
 export interface AppSnapshot {
@@ -95,7 +95,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await reload();
       if (mounted) {
         setReady(true);
-        void hideSplashScreen();
       }
     })();
     return () => {

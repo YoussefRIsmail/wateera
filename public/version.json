@@ -1,18 +1,20 @@
 {
-  "latestVersion": "1.1.1",
+  "latestVersion": "1.2.0",
   "minSupportedVersion": "1.0.0",
-  "apkUrl": "https://github.com/YoussefRIsmail/wateera/releases/download/v1.1.1/Wateera-v1.1.1-release.apk",
+  "apkUrl": "https://github.com/YoussefRIsmail/wateera/releases/download/v1.2.0/Wateera-v1.2.0-release.apk",
   "sha256": "",
   "sizeBytes": 0,
-  "publishedAt": "2026-12-26T16:12:00Z",
+  "publishedAt": "2026-12-26T18:53:00Z",
   "notesAr": [
-    "إصلاح جذري لمشكلة إغلاق التطبيق الإجباري (Crash) على أندرويد",
-    "استخدام تسجيل الدخول الآمن عبر نافذة Chrome Custom Tab والعودة التلقائية للتطبيق بدون نسخ كود",
-    "الإبقاء على كافة مزايا v1.1.0: الشاشة الافتتاحية، الأيقونات التكيفية، الإشعارات المجدولة، وأصوات التركيز"
+    "شاشة بدء موحّدة وسلسة بدون وميض بين الثيم الداكن والفاتح",
+    "تخطيط شاشة كاملة متجاوب لشاشات أندرويد الطويلة 20:9 بدون فراغات",
+    "دعم Android 12+ Splash وEdge-to-Edge وحماية حجم الخط وضغط R8",
+    "إصلاح تباعد حروف شعار WATEERA الإنجليزي داخل الواجهة العربية"
   ],
   "notesEn": [
-    "Fixed Android force-close crash by removing native Firebase plugin",
-    "Crash-free Google Sign-In via Chrome Custom Tab with automatic deep-link return",
-    "Keeps all v1.1.0 features: Splash intro, adaptive icons, scheduled notifications, and ambient focus audio"
+    "Unified seamless boot splash with zero dark-to-light flash",
+    "Full-screen responsive onboarding and modal scaling for 20:9 Android phones",
+    "Android 12+ splash theme, edge-to-edge, clamped textZoom, and release R8 hardening",
+    "Restored letter-spacing on the English WATEERA wordmark in RTL Arabic mode"
   ]
 }

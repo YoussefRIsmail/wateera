@@ -14,7 +14,7 @@ import { BlueprintsView } from '@/features/blueprints/BlueprintsView';
 import { InsightsView } from '@/features/insights/InsightsView';
 import { RoadmapsView } from '@/features/roadmaps/RoadmapsView';
 import { VaultView } from '@/features/vault/VaultView';
-import { registerBackButtonHandler } from '@/platform/systemUi';
+import { hideSplashScreen, registerBackButtonHandler } from '@/platform/systemUi';
 import { checkForUpdate, type UpdateCheckResult } from '@/platform/updater';
 import { DEVELOPER_INFO } from '@/platform';
 
@@ -22,8 +22,28 @@ export const App: React.FC = () => {
   const { ready, settings, reload, updateSettings } = useApp();
   const { activeRoute, setActiveRoute, timer, closeTimer, toast, clearToast } = useUiStore();
   const isAr = settings.language === 'ar';
-  const [showSplash, setShowSplash] = useState(true);
+  const [showSplash, setShowSplash] = useState(() => {
+    try {
+      return sessionStorage.getItem('wateera_boot_done') !== '1';
+    } catch {
+      return true;
+    }
+  });
   const [updateBanner, setUpdateBanner] = useState<UpdateCheckResult | null>(null);
+
+  // Dismiss native splash strictly after first WebView frame paints (zero flash).
+  useEffect(() => {
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        void hideSplashScreen(220);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
+    };
+  }, []);
 
   useEffect(() => {
     if (!toast) return;
@@ -56,16 +76,16 @@ export const App: React.FC = () => {
     };
   }, [ready, settings.autoCheckUpdates, settings.onboardingCompleted, settings.dismissedUpdateVersion]);
 
-  if (!ready) {
+  // Unified single boot screen: covers both !ready hydration and SplashIntro cleanly.
+  if (showSplash || !ready) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-[var(--canvas)]">
-        <BrandMark size={44} />
-      </div>
+      <SplashIntro
+        isAr={isAr}
+        isReady={ready}
+        requireTap={!settings.onboardingCompleted}
+        onFinish={() => setShowSplash(false)}
+      />
     );
-  }
-
-  if (showSplash) {
-    return <SplashIntro isAr={isAr} onFinish={() => setShowSplash(false)} />;
   }
 
   if (!settings.onboardingCompleted) return <OnboardingView />;
@@ -121,7 +141,7 @@ export const App: React.FC = () => {
       </aside>
 
       {/* Scrollable main viewport (zero overlap with docked bottom nav!) */}
-      <main className="min-w-0 flex-1 overflow-y-auto px-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-6 lg:px-10 lg:py-8">
+      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto px-[var(--page-px)] pt-[calc(1rem+var(--safe-top))] pb-[calc(5rem+var(--safe-bottom))] lg:px-10 lg:py-8">
         <div className="mx-auto w-full min-w-0 max-w-5xl space-y-4">
           {updateBanner?.status === 'update-available' && updateBanner.manifest && (
             <div
@@ -166,7 +186,7 @@ export const App: React.FC = () => {
       {/* Docked Mobile bottom nav (never overlaps mid-page content!) */}
       <nav
         aria-label={isAr ? 'التنقل السفلي' : 'Mobile navigation'}
-        className="flex shrink-0 border-t border-[var(--border)] bg-[var(--surface)] pb-[env(safe-area-inset-bottom,0px)] lg:hidden"
+        className="flex shrink-0 border-t border-[var(--border)] bg-[var(--surface)] pb-[var(--safe-bottom)] lg:hidden"
       >
         {navItems.map((item) => {
           const active = activeRoute === item.id;
@@ -190,7 +210,7 @@ export const App: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className="fixed inset-x-4 bottom-20 z-50 mx-auto flex max-w-sm items-center justify-between gap-3 rounded-[var(--radius-md)] bg-[var(--text)] px-4 py-3 text-xs font-medium text-[var(--canvas)] shadow-lg lg:bottom-6"
+          className="fixed inset-x-4 bottom-[calc(4.75rem+var(--safe-bottom))] z-50 mx-auto flex max-w-sm items-center justify-between gap-3 rounded-[var(--radius-md)] bg-[var(--text)] px-4 py-3 text-xs font-medium text-[var(--canvas)] shadow-lg lg:bottom-6"
         >
           <span>{toast.message}</span>
           {toast.undo && (

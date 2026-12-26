@@ -54,7 +54,7 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Harden Android Manifest & Gradle
+      - name: Harden Android Manifest, Splash, MainActivity & Gradle
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
         run: |
@@ -62,45 +62,7 @@ jobs:
             echo "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
             echo "Injected android/app/google-services.json from secret"
           fi
-          node -e "
-            const fs = require('fs');
-            // 1. AndroidManifest.xml: allowBackup=false, usesCleartextTraffic=false, minimal permissions, deep link for auth callback
-            const mp = 'android/app/src/main/AndroidManifest.xml';
-            let m = fs.readFileSync(mp, 'utf8');
-            m = m.replace('android:allowBackup=\"true\"', 'android:allowBackup=\"false\" android:fullBackupContent=\"false\" android:usesCleartextTraffic=\"false\" android:networkSecurityConfig=\"@xml/network_security_config\" android:dataExtractionRules=\"@xml/data_extraction_rules\"');
-            const perms = ['POST_NOTIFICATIONS','SCHEDULE_EXACT_ALARM','RECEIVE_BOOT_COMPLETED','VIBRATE','WAKE_LOCK'];
-            for (const p of perms) {
-              if (!m.includes(p)) {
-                m = m.replace('</manifest>', '    <uses-permission android:name=\"android.permission.' + p + '\" />\n</manifest>');
-              }
-            }
-            if (!m.includes('android:scheme=\"app.wateera.mobile\"')) {
-              const deepLink = [
-                '            <intent-filter>',
-                '                <action android:name=\"android.intent.action.VIEW\" />',
-                '                <category android:name=\"android.intent.category.DEFAULT\" />',
-                '                <category android:name=\"android.intent.category.BROWSABLE\" />',
-                '                <data android:scheme=\"app.wateera.mobile\" android:host=\"auth\" />',
-                '            </intent-filter>',
-              ].join('\n');
-              m = m.replace('</activity>', deepLink + '\n        </activity>');
-            }
-            fs.writeFileSync(mp, m);
-
-            // 2. Network security config & data extraction rules
-            fs.mkdirSync('android/app/src/main/res/xml', { recursive: true });
-            fs.writeFileSync('android/app/src/main/res/xml/network_security_config.xml', '<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<network-security-config><base-config cleartextTrafficPermitted=\"false\" /></network-security-config>\n');
-            fs.writeFileSync('android/app/src/main/res/xml/data_extraction_rules.xml', '<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<data-extraction-rules><cloud-backup><exclude domain=\"root\" path=\".\" /></cloud-backup><device-transfer><exclude domain=\"root\" path=\".\" /></device-transfer></data-extraction-rules>\n');
-
-            // 3. Arabic app name
-            fs.mkdirSync('android/app/src/main/res/values-ar', { recursive: true });
-            fs.writeFileSync('android/app/src/main/res/values-ar/strings.xml', '<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources><string name=\"app_name\">وَتيرة</string><string name=\"title_activity_main\">وَتيرة</string><string name=\"package_name\">app.wateera.mobile</string><string name=\"custom_url_scheme\">app.wateera.mobile</string></resources>\n');
-
-            // 4. minSdkVersion 24
-            const vp = 'android/variables.gradle';
-            let v = fs.readFileSync(vp, 'utf8').replace(/minSdkVersion\s*=\s*\d+/, 'minSdkVersion = 24');
-            fs.writeFileSync(vp, v);
-          "
+          node scripts/patch-android.mjs
 
       - name: Generate Launcher, Adaptive & Notification Icons
         run: |

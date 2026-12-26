@@ -1,7 +1,7 @@
 {
   "name": "wateera",
   "private": true,
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Wateera (وَتيرة) — Production Arabic-first daily cadence, weekly blueprints & goal roadmap app (Web PWA + Native Android).",
   "author": "Eng. Youssef Reda <yousefzaky25@outlook.com>",
   "license": "UNLICENSED",

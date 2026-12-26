@@ -45,7 +45,7 @@ export const ModalSheet: React.FC<ModalSheetProps> = ({
   return (
     <dialog
       ref={ref}
-      className="w-sheet"
+      className="w-sheet max-h-[90dvh] w-full overflow-y-auto overscroll-contain md:my-auto md:max-w-lg md:rounded-2xl"
       aria-labelledby={titleId}
       onClose={handleClose}
       onPointerDown={(e) => {
@@ -57,20 +57,20 @@ export const ModalSheet: React.FC<ModalSheetProps> = ({
       }}
       {...({ closedby: 'any' } as Record<string, string>)}
     >
-      <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-4">
-        <h1 id={titleId} className="text-base font-semibold text-[var(--text)]">
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-5 py-4">
+        <h2 id={titleId} className="text-base font-semibold text-[var(--text)]">
           {title}
-        </h1>
+        </h2>
         <button
           type="button"
           onClick={() => ref.current?.close()}
           aria-label={closeLabel}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] text-[var(--secondary)] hover:bg-[var(--elevated)]"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--secondary)] hover:bg-[var(--elevated)]"
         >
           <X className="h-5 w-5" />
         </button>
       </div>
-      <div className="p-5">{children}</div>
+      <div className="p-5 pb-[calc(1.25rem+var(--safe-bottom))] md:pb-5">{children}</div>
     </dialog>
   );
 };

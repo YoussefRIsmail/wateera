@@ -19,6 +19,9 @@ const THEME_META: Record<ThemeId, { color: string; isDark: boolean }> = {
 export async function syncSystemTheme(themeId: ThemeId): Promise<void> {
   const cfg = THEME_META[themeId] ?? THEME_META.stone;
   document.documentElement.dataset.theme = themeId;
+  try {
+    localStorage.setItem('wateera_theme', themeId);
+  } catch { /* noop */ }
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', cfg.color);
   if (!isNativePlatform()) return;
@@ -28,9 +31,11 @@ export async function syncSystemTheme(themeId: ThemeId): Promise<void> {
   } catch { /* noop */ }
 }
 
-export async function hideSplashScreen(): Promise<void> {
+export async function hideSplashScreen(fadeOutDuration = 220): Promise<void> {
   if (!isNativePlatform()) return;
-  try { await SplashScreen.hide(); } catch { /* noop */ }
+  try {
+    await SplashScreen.hide({ fadeOutDuration });
+  } catch { /* noop */ }
 }
 
 export function registerBackButtonHandler(onBack: () => boolean): () => void {

@@ -111,50 +111,53 @@ export const OnboardingView: React.FC = () => {
   const SlideIcon = INTRO_SLIDES[slideIdx].icon;
 
   return (
-    <div className="flex min-h-dvh w-full items-center justify-center bg-[var(--canvas)] px-4 py-8">
-      <div className="w-card w-full min-w-0 max-w-lg space-y-6 p-6">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <BrandMark size={32} />
-            <span className="text-lg font-bold text-[var(--text)]">
-              {isAr ? 'وَتيرة' : 'Wateera'}
-            </span>
+    <div className="flex min-h-dvh w-full flex-col justify-between bg-[var(--canvas)] px-[var(--page-px)] pt-[calc(var(--safe-top)+1rem)] pb-[calc(var(--safe-bottom)+1.25rem)] md:items-center md:justify-center md:py-10">
+      <div className="flex w-full min-w-0 flex-1 flex-col justify-between gap-6 md:max-w-lg md:flex-none md:gap-8 md:rounded-2xl md:border md:border-[var(--border)] md:bg-[var(--surface)] md:p-8">
+        <div className="space-y-5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <BrandMark size={34} />
+              <span className="text-lg font-bold text-[var(--text)]">
+                {isAr ? 'وَتيرة' : 'Wateera'}
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void finish('standard')}
+              className="min-h-[44px] px-2 text-xs font-medium text-[var(--secondary)] hover:text-[var(--text)]"
+            >
+              {isAr ? 'تخطّي والبدء فورًا' : 'Skip & start now'}
+            </button>
           </div>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void finish('standard')}
-            className="min-h-[38px] text-xs font-medium text-[var(--secondary)] hover:text-[var(--text)]"
-          >
-            {isAr ? 'تخطّي والبدء فورًا' : 'Skip & start now'}
-          </button>
+
+          {/* Step progress bar */}
+          <div className="flex gap-1.5" aria-hidden="true">
+            {[1, 2, 3, 4].map((n) => (
+              <div
+                key={n}
+                className="h-1.5 flex-1 rounded-full transition-colors"
+                style={{
+                  backgroundColor: n <= progressCurrent ? 'var(--primary)' : 'var(--elevated)',
+                }}
+              />
+            ))}
+          </div>
         </div>
 
-        {/* Step progress bar */}
-        <div className="flex gap-1.5" aria-hidden="true">
-          {[1, 2, 3, 4].map((n) => (
-            <div
-              key={n}
-              className="h-1.5 flex-1 rounded-full transition-colors"
-              style={{
-                backgroundColor: n <= progressCurrent ? 'var(--primary)' : 'var(--elevated)',
-              }}
-            />
-          ))}
-        </div>
-
+        <div className="flex flex-1 flex-col justify-center py-4">
         {/* Phase 0: App functions carousel */}
         {phase === 0 && (
-          <div className="space-y-5 py-2 text-center">
+          <div className="space-y-6 text-center">
             <div
-              className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--elevated)]"
+              className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl border border-[var(--border)] bg-[var(--elevated)]"
               style={{ color: INTRO_SLIDES[slideIdx].colorVar }}
             >
-              <SlideIcon className="h-8 w-8" />
+              <SlideIcon className="h-10 w-10" />
             </div>
 
-            <div className="space-y-2">
-              <h1 className="text-2xl font-bold text-[var(--text)]">
+            <div className="space-y-3">
+              <h1 className="text-[length:var(--text-h1)] font-bold leading-snug text-[var(--text)]">
                 {isAr ? INTRO_SLIDES[slideIdx].titleAr : INTRO_SLIDES[slideIdx].titleEn}
               </h1>
               <p className="mx-auto max-w-sm text-sm leading-relaxed text-[var(--secondary)]">
@@ -162,16 +165,16 @@ export const OnboardingView: React.FC = () => {
               </p>
             </div>
 
-            <div className="flex items-center justify-center gap-2 pt-1">
+            <div className="flex items-center justify-center gap-2 pt-2">
               {INTRO_SLIDES.map((_, i) => (
                 <button
                   key={i}
                   type="button"
                   aria-label={`${isAr ? 'شريحة' : 'Slide'} ${i + 1}`}
                   onClick={() => setSlideIdx(i)}
-                  className="h-2 rounded-full transition-all"
+                  className="h-2.5 rounded-full transition-all"
                   style={{
-                    width: i === slideIdx ? 24 : 8,
+                    width: i === slideIdx ? 28 : 10,
                     backgroundColor: i === slideIdx ? 'var(--primary)' : 'var(--border)',
                   }}
                 />
@@ -349,8 +352,10 @@ export const OnboardingView: React.FC = () => {
           </div>
         )}
 
+        </div>
+
         {/* Navigation controls */}
-        <div className="flex items-center justify-between gap-3 pt-2">
+        <div className="flex items-center gap-3 pt-2">
           {phase > 0 || slideIdx > 0 ? (
             <button
               type="button"
@@ -358,14 +363,12 @@ export const OnboardingView: React.FC = () => {
                 if (phase === 0) setSlideIdx((i) => Math.max(0, i - 1));
                 else setPhase((p) => (p - 1) as 0 | 1 | 2 | 3);
               }}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--elevated)] px-4 text-sm font-medium"
+              className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--elevated)] px-4 text-sm font-medium"
             >
-              {isAr ? <ArrowRight className="h-4 w-4" /> : <ArrowLeft className="h-4 w-4" />}
+              {isAr ? <ArrowRight className="h-4 w-4 shrink-0" /> : <ArrowLeft className="h-4 w-4 shrink-0" />}
               <span>{isAr ? 'السابق' : 'Back'}</span>
             </button>
-          ) : (
-            <div />
-          )}
+          ) : null}
 
           {phase < 3 ? (
             <button
@@ -377,7 +380,9 @@ export const OnboardingView: React.FC = () => {
                   setPhase((p) => (p + 1) as 0 | 1 | 2 | 3);
                 }
               }}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--primary)] px-5 text-sm font-medium text-[var(--on-primary)]"
+              className={`inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--on-primary)] ${
+                phase === 0 && slideIdx === 0 ? 'min-h-[50px] w-full' : 'min-h-[48px] flex-[2]'
+              }`}
             >
               <span>
                 {phase === 0 && slideIdx < INTRO_SLIDES.length - 1
@@ -386,14 +391,14 @@ export const OnboardingView: React.FC = () => {
                     ? isAr ? 'إعداد إيقاعي' : 'Set up cadence'
                     : isAr ? 'التالي' : 'Next'}
               </span>
-              {isAr ? <ArrowLeft className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}
+              {isAr ? <ArrowLeft className="h-4 w-4 shrink-0" /> : <ArrowRight className="h-4 w-4 shrink-0" />}
             </button>
           ) : (
             <button
               type="button"
               disabled={busy}
               onClick={() => void finish(template)}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-[var(--radius-md)] bg-[var(--primary)] px-6 text-sm font-medium text-[var(--on-primary)]"
+              className="inline-flex min-h-[48px] flex-[2] items-center justify-center gap-2 rounded-[var(--radius-md)] bg-[var(--primary)] px-6 text-sm font-semibold text-[var(--on-primary)]"
             >
               <span>{isAr ? 'ابدأ إيقاعي الآن' : 'Start my cadence'}</span>
             </button>
